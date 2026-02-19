@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>Block Breaker Game</title>
+    <style>* { padding: 0; margin: 0; } canvas { background: #eee; display: block; margin: 0 auto; }</style>
+</head>
+<body>
+
+<canvas id="canvas" width="480" height="320"></canvas>
+
+<script>
+// ============================================================================
+// 関数型版ブロック崩し
+//  - クラス/継承を使わず「データ(状態)」と「関数(処理)」を分離
+//  - 状態はプレーンオブジェクト。更新は「コピーして返す」(イミュータブル)
+//  - 画面描画や入力は副作用。計算ロジックはできるだけ純粋関数で構成
+// ============================================================================
+
+// 小さなユーティリティ関数(元OOP版の Utility を「関数群」に分解)
+const isBetween = (value, minimum, maximum) => minimum <= value && value <= maximum
+const some2D = (array2D, exists) => array2D.some(array => array.some(exists))
+const filter2D = (array2D, selector) => array2D.flat().filter(selector)
+
+// データ構造は「クラス」ではなく「素のオブジェクト」で表す
+const vec2 = (x, y) => ({ x, y })
+const plus = (a, b) => vec2(a.x + b.x, a.y + b.y)
+const cloneVec2 = v => vec2(v.x, v.y)
+
+// 形状も「データ」だけを持つ(メソッドは持たない)
+const circle = (position, radius) => ({ position, radius })
+const rectangle = (position, size) => ({ position, size })
+const rectRightBottom = rect => plus(rect.position, rect.size)
+const rectIsOn = (rect, position) => {
+    const rightBottom = rectRightBottom(rect)
+    return isBetween(position.x, rect.position.x, rightBottom.x) &&
+           isBetween(position.y, rect.position.y, rightBottom.y)
+}
+
+// Canvasは副作用の窓口。OOPの Canvas クラスを「関数の集合」に置き換え
+const createCanvas = (canvasId) => {
+    const canvas  = document.getElementById(canvasId)
+    const context = canvas.getContext('2d')
+
+    // size/offset も「関数」で提供(状態を直接触らせない)
+    const size = () => vec2(canvas.width, canvas.height)
+    const offset = () => vec2(canvas.offsetLeft, canvas.offsetTop)
+
+    const fillCircle = (c, color) => {
+        context.beginPath()
+        context.arc(c.position.x, c.position.y, c.radius, 0, Math.PI * 2, false)
+        context.fillStyle = color
+        context.fill()
+        context.closePath()
+    }
+
+    const fillRectangle = (r, color) => {
+        context.beginPath()
+        context.rect(r.position.x, r.position.y, r.size.x, r.size.y)
+        context.fillStyle = color
+        context.fill()
+        context.closePath()
+    }
+
+    const fillText = (position, text, color, font) => {
+        context.font      = font
+        context.fillStyle = color
+        context.fillText(text, position.x, position.y)
+    }
+
+    const clear = () => context.clearRect(0, 0, canvas.width, canvas.height)
+
+    return { canvas, size, offset, fillCircle, fillRectangle, fillText, clear }
+}
+
+// 状態の列挙(クラスの継承ではなく、値で分岐する)
+const gameStatus = Object.freeze({
+    normal:  { value:  0 },
+    scored:  { value:  1 },
+    over  :  { value: -1 }
+})
+
+// 「生成関数」: クラスのコンストラクタの代わり
+const createPaddle = (position, size, color) => ({
+    originalPosition: position,
+    position,
+    size,
+    color,
+    rightPressed: false,
+    leftPressed: false
+})
+
+const createBall = (position, velocity, color) => ({
+    originalPosition: cloneVec2(position),
+    position,
+    radius: 10,
+    originalVelocity: cloneVec2(velocity),
+    velocity,
+    color
+})
+
+const createBrick = (position, status) => ({ position, status })
+
+// ブロック集合も「データ」+「作る関数」
+const createBrickSet = (canvas) => {
+    const rowCount    = 3
+    const columnCount = 8
+    const padding     = 10
+
+    const margin      = 30
+    const brickOffset = vec2(margin, margin)
+
+    const brickHeight = 20
+    const brickWidth  = (canvas.size().x - margin * 2 - padding * (columnCount - 1)) / columnCount
+    const brickSize   = vec2(brickWidth, brickHeight)
+
+    const getBrickPosition = (position) =>
+        plus(brickOffset, vec2((brickSize.x + padding) * position.x, (brickSize.y + padding) * position.y))
+
+    const bricks = []
+    for (let x = 0; x < columnCount; x++) {
+        bricks[x] = []
+        for (let y = 0; y < rowCount; y++)
+            bricks[x][y] = createBrick(getBrickPosition(vec2(x, y)), true)
+    }
+
+    return { rowCount, columnCount, padding, brickOffset, brickSize, bricks }
+}
+
+// 衝突判定は「入力→出力」の純粋関数にする
+// 破壊されたブロックは「新しい brickSet」を返す(元は書き換えない)
+const detectBrickCollision = (brickSet, ballPosition) => {
+    let hit = false
+    const newBricks = brickSet.bricks.map((column, x) =>
+        column.map((brick, y) => {
+            if (hit || !brick.status) return brick
+            const isHit = rectIsOn(rectangle(brick.position, brickSet.brickSize), ballPosition)
+            if (isHit) {
+                hit = true
+                return { ...brick, status: false }
+            }
+            return brick
+        })
+    )
+
+    return { hit, brickSet: { ...brickSet, bricks: newBricks } }
+}
+
+// ボールの衝突判定も「状態を受けて状態を返す」だけ
+const detectBallCollision = (state, canvas) => {
+    const { ball, paddle, brickSet } = state
+    let velocity = ball.velocity
+    let status   = gameStatus.normal
+    let nextBrickSet = brickSet
+
+    if (!isBetween(ball.position.x + velocity.x, ball.radius, canvas.size().x - ball.radius))
+        velocity = vec2(-velocity.x, velocity.y)
+
+    if (ball.position.y + velocity.y < ball.radius) {
+        velocity = vec2(velocity.x, -velocity.y)
+    } else {
+        const brickResult = detectBrickCollision(brickSet, ball.position)
+        if (brickResult.hit) {
+            velocity = vec2(velocity.x, -velocity.y)
+            status = gameStatus.scored
+            nextBrickSet = brickResult.brickSet
+        } else if (ball.position.y + velocity.y > canvas.size().y - ball.radius) {
+            if (isBetween(ball.position.x, paddle.position, paddle.position + paddle.size.x))
+                velocity = vec2(velocity.x, -velocity.y)
+            else
+                status = gameStatus.over
+        }
+    }
+
+    return {
+        status,
+        state: {
+            ...state,
+            ball: { ...ball, velocity },
+            brickSet: nextBrickSet
+        }
+    }
+}
+
+// 入力状態(right/left)に基づき、次のパドル位置を計算する純粋関数
+const movePaddle = (paddle, canvas) => {
+    const stepSize = 7
+    let position = paddle.position
+
+    if (paddle.rightPressed) {
+        position += stepSize
+        if (position + paddle.size.x > canvas.size().x)
+            position = canvas.size().x - paddle.size.x
+    } else if (paddle.leftPressed) {
+        position -= stepSize
+        if (position < 0)
+            position = 0
+    }
+
+    return { ...paddle, position }
+}
+
+// ボールの移動(現在位置と速度だけで計算)
+const moveBall = (ball) => ({
+    ...ball,
+    position: plus(ball.position, ball.velocity)
+})
+
+// リセットも「新しい状態」を返すだけ
+const resetPaddle = (paddle) => ({ ...paddle, position: paddle.originalPosition })
+const resetBall = (ball) => ({
+    ...ball,
+    position: ball.originalPosition,
+    velocity: ball.originalVelocity
+})
+
+// 描画は副作用。描画関数に状態を渡す
+const drawPaddle = (canvas, paddle) =>
+    canvas.fillRectangle(rectangle(vec2(paddle.position, canvas.size().y - paddle.size.y), paddle.size), paddle.color)
+
+const drawBall = (canvas, ball) =>
+    canvas.fillCircle(circle(ball.position, ball.radius), ball.color)
+
+const drawBricks = (canvas, brickSet) => {
+    const color  = "#0095DD"
+    const bricks = filter2D(brickSet.bricks, brick => brick.status)
+    bricks.forEach(brick => canvas.fillRectangle(rectangle(brick.position, brickSet.brickSize), color))
+}
+
+const drawScore = (canvas, score) => {
+    const position = vec2(8, 20)
+    canvas.fillText(position, `Score: ${score}`, '#0095DD', '16px Arial')
+}
+
+const drawLives = (canvas, lives) => {
+    const position = vec2(canvas.size().x - 65, 20)
+    canvas.fillText(position, `Lives: ${lives}`, '#0095DD', '16px Arial')
+}
+
+// 画面メッセージ表示は副作用(純粋関数から切り離す)
+const showMessage = (message, scoreText, stop) => {
+    alert(`${message} - ${scoreText}`)
+    document.location.reload()
+    stop()
+}
+
+// メイン更新: 1フレーム分の「状態遷移」を返す
+// ここがOOP版の Game.draw() 相当だが、thisは使わない
+const updateGame = (state, canvas, stop) => {
+    const collision = detectBallCollision(state, canvas)
+    let nextState = collision.state
+
+    if (collision.status.value === gameStatus.scored.value) {
+        const score = nextState.score + 1
+        nextState = { ...nextState, score }
+        if (score === nextState.brickSet.rowCount * nextState.brickSet.columnCount)
+            showMessage('YOU WIN, CONGRATS!', `Score: ${score}`, stop)
+    } else if (collision.status.value === gameStatus.over.value) {
+        const lives = nextState.lives - 1
+        if (!lives)
+            showMessage('GAME OVER', `Score: ${nextState.score}`, stop)
+        else
+            nextState = {
+                ...nextState,
+                lives,
+                paddle: resetPaddle(nextState.paddle),
+                ball: resetBall(nextState.ball)
+            }
+    }
+
+    // 描画は最後にまとめて実行(状態は既に確定している)
+    canvas.clear()
+    drawBall(canvas, nextState.ball)
+    drawPaddle(canvas, nextState.paddle)
+    drawBricks(canvas, nextState.brickSet)
+    drawScore(canvas, nextState.score)
+    drawLives(canvas, nextState.lives)
+
+    return {
+        ...nextState,
+        ball: moveBall(nextState.ball),
+        paddle: movePaddle(nextState.paddle, canvas)
+    }
+}
+
+// 初期状態生成(コンストラクタの代わりに1回だけ使う関数)
+const initializeGameState = (canvas) => {
+    const color = "#0095DD"
+    const velocitySize = 5
+    const velocity = vec2(velocitySize, -velocitySize)
+
+    const ball = createBall(vec2(canvas.canvas.width / 2, canvas.canvas.height - 30), velocity, color)
+    const paddleHeight = 10
+    const paddleWidth  = 75
+    const paddle = createPaddle((canvas.canvas.width - paddleWidth) / 2, vec2(paddleWidth, paddleHeight), color)
+
+    return {
+        lives: 3,
+        score: 0,
+        ball,
+        paddle,
+        brickSet: createBrickSet(canvas)
+    }
+}
+
+// 入力イベントは「状態を書き換えずに、差分を作って差し替える」
+// stateRef は最小限の可変箱(描画ループとイベントの橋渡し)
+const bindHandlers = (stateRef, canvas) => {
+    document.addEventListener('keydown', e => {
+        if (e.key === "Right" || e.key === "ArrowRight")
+            stateRef.state = { ...stateRef.state, paddle: { ...stateRef.state.paddle, rightPressed: true } }
+        else if (e.key === "Left" || e.key === "ArrowLeft")
+            stateRef.state = { ...stateRef.state, paddle: { ...stateRef.state.paddle, leftPressed: true } }
+    }, false)
+
+    document.addEventListener('keyup', e => {
+        if (e.key === "Right" || e.key === "ArrowRight")
+            stateRef.state = { ...stateRef.state, paddle: { ...stateRef.state.paddle, rightPressed: false } }
+        else if (e.key === "Left" || e.key === "ArrowLeft")
+            stateRef.state = { ...stateRef.state, paddle: { ...stateRef.state.paddle, leftPressed: false } }
+    }, false)
+
+    document.addEventListener("mousemove", e => {
+        const relativeX = e.clientX - canvas.offset().x
+        if (isBetween(relativeX, 0, canvas.size().x))
+            stateRef.state = {
+                ...stateRef.state,
+                paddle: { ...stateRef.state.paddle, position: relativeX - stateRef.state.paddle.size.x / 2 }
+            }
+    }, false)
+}
+
+// 起動処理(依存関係を「組み立てる」だけ)
+const run = () => {
+    const canvas = createCanvas('canvas')
+    const stateRef = { state: initializeGameState(canvas) }
+
+    let animationId = null
+    const stop = () => {
+        if (animationId !== null)
+            cancelAnimationFrame(animationId)
+    }
+
+    bindHandlers(stateRef, canvas)
+
+    // 1フレームごとの更新: 「状態を計算→次の状態へ」
+    const loop = () => {
+        stateRef.state = updateGame(stateRef.state, canvas, stop)
+        animationId = requestAnimationFrame(loop)
+    }
+
+    loop()
+}
+
+window.onload = () => run()
+</script>
+
+</body>
+</html>

@@ -1,0 +1,23 @@
+[    1848ms] [WARNING] [GPT] GPT must be loaded from the limited ads URL to configure limited ads functionality via the PrivacySettings API.
+https://goo.gle/gpt-message#147 @ https://securepubads.g.doubleclick.net/pagead/managed/js/gpt/m202602090101/pubads_impl.js:18
+[    2072ms] [ERROR] Not signed in with the identity provider. @ https://softwareengineering.stackexchange.com/questions/264697/alan-kay-the-big-idea-is-messaging:0
+[    4860ms] [ERROR] Attestation check for Attribution Reporting on https://ad.doubleclick.net failed. @ https://softwareengineering.stackexchange.com/questions/264697/alan-kay-the-big-idea-is-messaging:0
+[    4860ms] [ERROR] Attestation check for Attribution Reporting on https://ad.doubleclick.net failed. @ https://softwareengineering.stackexchange.com/questions/264697/alan-kay-the-big-idea-is-messaging:0
+[    5104ms] [ERROR] Refused to display 'https://s2s.lngtd.com/' in a frame because it set 'X-Frame-Options' to 'sameorigin'. @ chrome-error://chromewebdata/:0
+[    5243ms] [ERROR] Attestation check for Shared Storage on https://www.googleadservices.com failed. @ https://www.googleadservices.com/pagead/managed/js/activeview/current/reach_worklet.html:0
+[    5264ms] [ERROR] Attestation check for Shared Storage on https://www.googleadservices.com failed. @ https://www.googleadservices.com/pagead/managed/js/activeview/current/reach_worklet.html:0
+[    5779ms] [ERROR] [GSI_LOGGER]: FedCM get() rejects with NetworkError: Error retrieving a token. @ https://accounts.google.com/gsi/client:81
+[   11004ms] [ERROR] Failed to load resource: net::ERR_NAME_NOT_RESOLVED @ https://dps.jp.cinarra.com/pxd?PLATFORM_ID=1&USER_ID=ce7d6ea3-8fe2-85a7-c87c-a0d6063caedb:0
+[   11004ms] [ERROR] Failed to load resource: net::ERR_NAME_NOT_RESOLVED @ https://dps.jp.cinarra.com/pxd?PLATFORM_ID=1&USER_ID=ce7d6ea3-8fe2-85a7-c87c-a0d6063caedb:0
+[   11004ms] [ERROR] Failed to load resource: net::ERR_NAME_NOT_RESOLVED @ https://dps.jp.cinarra.com/pxd?PLATFORM_ID=1&USER_ID=ce7d6ea3-8fe2-85a7-c87c-a0d6063caedb:0
+[   11434ms] [ERROR] Failed to load resource: net::ERR_NAME_NOT_RESOLVED @ https://match.rundsp.com/redirect?ex=openx:0
+[   11004ms] [ERROR] Failed to load resource: net::ERR_NAME_NOT_RESOLVED @ https://dps.jp.cinarra.com/pxd?PLATFORM_ID=1&USER_ID=ce7d6ea3-8fe2-85a7-c87c-a0d6063caedb:0
+[   11434ms] [ERROR] Failed to load resource: net::ERR_NAME_NOT_RESOLVED @ https://match.rundsp.com/redirect?ex=openx:0
+[   11497ms] [ERROR] Failed to load resource: net::ERR_NAME_NOT_RESOLVED @ https://match.rundsp.com/redirect?ex=openx:0
+[   11652ms] [ERROR] Failed to load resource: the server responded with a status of 410 (Gone) @ https://ads.stickyadstv.com/pbs-user-sync?gdpr=&gdpr_consent=&us_privacy=&gpp=&gpp_sid=&r=https%3A%2F%2Fcookies.nextmillmedia.com%2Fsetuid%3Fbidder%3Dfreewheel-ssp%26nmuid%3D%26gdpr%3D%26gdpr_consent%3D%26us_privacy%3D%26uid%3D%7Bviewerid%7D:0
+[   11654ms] [ERROR] Failed to load resource: the server responded with a status of 400 () @ https://match.prod.bidr.io/cookie-sync/see:0
+[   11707ms] [ERROR] Failed to load resource: net::ERR_NAME_NOT_RESOLVED @ https://j.mrpdata.net/c.html?ex=OpenX:0
+[   12350ms] [ERROR] Failed to load resource: net::ERR_TOO_MANY_REDIRECTS @ https://pxl.iqm.com/i/ck/pubmatic?puid=ED87E4B6-5ED8-4923-BE9A-D3A9044D5BFF:0
+[   12489ms] [ERROR] Failed to load resource: the server responded with a status of 424 (Failed Dependency) @ https://t.adx.opera.com/pub/sync?pubid=pub10101531197440&gdpr=1&gdpr_consent=:0
+[   12963ms] [ERROR] Failed to load resource: net::ERR_CONNECTION_REFUSED @ https://cs.nex8.net/cs/openx:0
+[   14868ms] [ERROR] Failed to load resource: net::ERR_TOO_MANY_REDIRECTS @ https://partners.tremorhub.com/sync?UIIQ=39815e06-8e68-44ac-9069-fd2e7f725195:0

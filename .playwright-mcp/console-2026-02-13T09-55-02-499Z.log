@@ -1,0 +1,19 @@
+[    1061ms] [WARNING] A preload for 'https://duckduckgo.com/country.json' is found, but is not used because the request credentials mode does not match. Consider taking a look at crossorigin attribute. @ https://duckduckgo.com/_next/static/chunks/pages/_app-080be1f8a9aa7071.js:13
+[    1328ms] [ERROR] Failed to load resource: the server responded with a status of 400 () @ https://duckduckgo.com/privacy-pro-eligible.json:0
+[    4743ms] [WARNING] The resource https://duckduckgo.com/static-assets/image/sad/chrome/chrome-1-light-ja-JP.png was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ https://duckduckgo.com/:0
+[    4743ms] [WARNING] The resource https://duckduckgo.com/static-assets/image/sad/chrome/chrome-3-light-ja-JP.png was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ https://duckduckgo.com/:0
+[    4743ms] [WARNING] The resource https://duckduckgo.com/country.json was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ https://duckduckgo.com/:0
+[    4743ms] [WARNING] The resource https://duckduckgo.com/static-assets/image/sad/chrome/chrome-2-light-ja-JP.png was preloaded using link preload but not used within a few seconds from the window's load event. Please make sure it has an appropriate `as` value and it is preloaded intentionally. @ https://duckduckgo.com/:0
+[   22496ms] [WARNING] Attempted to start an event that already exists: homepage_search-from-homepage @ https://duckduckgo.com/_next/static/chunks/pages/_app-080be1f8a9aa7071.js:13
+[   22739ms] [ERROR] TypeError: Failed to fetch
+    at s (https://duckduckgo.com/_next/static/chunks/pages/_app-080be1f8a9aa7071.js:14:270849)
+    at https://duckduckgo.com/_next/static/chunks/pages/_app-080be1f8a9aa7071.js:14:271148
+    at oq (https://duckduckgo.com/_next/static/chunks/framework-676ac3c731e183b1.js:1:86760)
+    at iy (https://duckduckgo.com/_next/static/chunks/framework-676ac3c731e183b1.js:1:102256)
+    at ig (https://duckduckgo.com/_next/static/chunks/framework-676ac3c731e183b1.js:1:102140)
+    at iy (https://duckduckgo.com/_next/static/chunks/framework-676ac3c731e183b1.js:1:102293)
+    at ig (https://duckduckgo.com/_next/static/chunks/framework-676ac3c731e183b1.js:1:102140)
+    at iy (https://duckduckgo.com/_next/static/chunks/framework-676ac3c731e183b1.js:1:102236)
+    at ig (https://duckduckgo.com/_next/static/chunks/framework-676ac3c731e183b1.js:1:102140)
+    at iy (https://duckduckgo.com/_next/static/chunks/framework-676ac3c731e183b1.js:1:102293) @ https://duckduckgo.com/_next/static/chunks/pages/_app-080be1f8a9aa7071.js:13
+[   25043ms] [ERROR] Failed to load resource: the server responded with a status of 404 () @ https://external-content.duckduckgo.com/ip3/bytes.usc.edu.ico:0

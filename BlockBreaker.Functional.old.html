@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>Block Breaker Game (Functional)</title>
+    <style>* { padding: 0; margin: 0; } canvas { background: #eee; display: block; margin: 0 auto; }</style>
+</head>
+<body>
+
+<canvas id="canvas" width="480" height="320"></canvas>
+
+<script>
+// ==========================================
+// 1. Vector Math & Helpers (純粋関数群)
+// ==========================================
+const Vec2 = {
+    create: (x, y)   => ({ x, y }),
+    add   : (v1, v2) => ({ x: v1.x + v2.x, y: v1.y + v2.y }),
+    sub   : (v1, v2) => ({ x: v1.x - v2.x, y: v1.y - v2.y }),
+    scale : (v, s)   => ({ x: v.x * s, y: v.y * s }),
+    clone : (v)      => ({ x: v.x, y: v.y })
+}
+
+const Utils = {
+    isBetween: (val, min, max) => val >= min && val <= max,
+    rectIntersect: (r1, r2) => {
+        return !(r2.left > r1.right ||
+                 r2.right < r1.left ||
+                 r2.top > r1.bottom ||
+                 r2.bottom < r1.top)
+    }
+}
+
+// ==========================================
+// 2. Constants & Config (設定値)
+// ==========================================
+const CONFIG = {
+    canvasWidth     : 480,
+    canvasHeight    : 320,
+    paddleWidth     :  75,
+    paddleHeight    :  10,
+    ballRadius      :  10,
+    ballSpeed       :   5,
+    brickRowCount   :   3,
+    brickColumnCount:   8,
+    brickWidth      :  75, // 計算で上書きされます
+    brickHeight     :  20,
+    brickPadding    :  10,
+    brickOffsetTop  :  30,
+    brickOffsetLeft :  30,
+    colors: {
+        primary: "#0095DD"
+    }
+}
+
+// ブロック幅の動的計算
+CONFIG.brickWidth = (CONFIG.canvasWidth - (CONFIG.brickOffsetLeft * 2) - (CONFIG.brickPadding * (CONFIG.brickColumnCount - 1))) / CONFIG.brickColumnCount
+
+
+// ==========================================
+// 3. State Initialization (初期状態の生成)
+// ==========================================
+const createInitialState = () => {
+    // ブロックの生成(配列の生成)
+    const bricks = []
+    for (let c = 0; c < CONFIG.brickColumnCount; c++) {
+        for (let r = 0; r<CONFIG.brickRowCount; r++) {
+            const x = (c * (CONFIG.brickWidth + CONFIG.brickPadding)) + CONFIG.brickOffsetLeft
+            const y = (r * (CONFIG.brickHeight + CONFIG.brickPadding)) + CONFIG.brickOffsetTop
+            bricks.push({ x, y, status: true })
+        }
+    }
+
+    return {
+        score : 0,
+        lives : 3,
+        status: 'PLAYING', // 'PLAYING' | 'WON' | 'GAME_OVER'
+        bricks,
+        paddle: {
+            x     : (CONFIG.canvasWidth - CONFIG.paddleWidth) / 2,
+            y     : CONFIG.canvasHeight - CONFIG.paddleHeight,
+            width : CONFIG.paddleWidth,
+            height: CONFIG.paddleHeight
+        },
+        ball: {
+            x     : CONFIG.canvasWidth / 2,
+            y     : CONFIG.canvasHeight - 30,
+            dx    : CONFIG.ballSpeed,
+            dy    : -CONFIG.ballSpeed,
+            radius: CONFIG.ballRadius
+        }
+    }
+}
+
+const resetBallAndPaddle = (state) => ({
+    ...state,
+    paddle: { ...state.paddle, x: (CONFIG.canvasWidth - CONFIG.paddleWidth) / 2 },
+    ball: {
+        x     : CONFIG.canvasWidth / 2,
+        y     : CONFIG.canvasHeight - 30,
+        dx    : CONFIG.ballSpeed,
+        dy    : -CONFIG.ballSpeed,
+        radius: CONFIG.ballRadius
+    }
+})
+
+// ==========================================
+// 4. Core Logic (Update関数 - 副作用なし)
+// ==========================================
+// 入力と現在の状態を受け取り、次のフレームの状態を返す
+const update = (state, input) => {
+    if (state.status !== 'PLAYING') return state
+
+    // --- パドルの移動 ---
+    let nextPaddleX = state.paddle.x
+    if (input.rightPressed) {
+        nextPaddleX += 7
+        if (nextPaddleX + state.paddle.width > CONFIG.canvasWidth)
+            nextPaddleX = CONFIG.canvasWidth - state.paddle.width
+    } else if (input.leftPressed) {
+        nextPaddleX -= 7
+        if (nextPaddleX < 0)
+            nextPaddleX = 0
+    }
+    // マウス操作の反映
+    if (input.mouseX !== null) {
+        let relativeX = input.mouseX
+        if (relativeX > 0 && relativeX < CONFIG.canvasWidth)
+            nextPaddleX = relativeX - state.paddle.width / 2
+    }
+
+    const nextPaddle = { ...state.paddle, x: nextPaddleX }
+
+    // --- ボールの移動予測 ---
+    // OOP版と同様に「次の座標(candidate)」で衝突判定し、
+    // 最後に1回だけ位置を更新する(dx/dyの二重加算を防ぐ)
+    let nextDx = state.ball.dx
+    let nextDy = state.ball.dy
+    let candidateX = state.ball.x + nextDx
+    let candidateY = state.ball.y + nextDy
+
+    let nextBricks = [...state.bricks] // 配列のコピー
+    let nextScore = state.score
+    let nextStatus = state.status
+    let nextLives = state.lives
+
+    // --- 衝突判定: 壁 (左右) ---
+    if (candidateX > CONFIG.canvasWidth - state.ball.radius || candidateX < state.ball.radius) {
+        nextDx = -nextDx
+        candidateX = state.ball.x + nextDx
+    }
+
+    // --- 衝突判定: 天井 ---
+    if (candidateY < state.ball.radius) {
+        nextDy = -nextDy
+        candidateY = state.ball.y + nextDy
+    }
+    // --- 衝突判定: 底 (ゲームオーバー判定) ---
+    else if (candidateY > CONFIG.canvasHeight - state.ball.radius) {
+        // パドルに当たっているか?
+        if (state.ball.x >= nextPaddle.x && state.ball.x <= nextPaddle.x + nextPaddle.width) {
+            nextDy = -nextDy
+            candidateY = state.ball.y + nextDy
+        } else {
+            // ミス
+            nextLives--
+            if (!nextLives)
+                nextStatus = 'GAME_OVER'
+            else
+                // ライフが残っているなら位置リセット
+                return resetBallAndPaddle({ ...state, lives: nextLives })
+        }
+    }
+
+    // --- 衝突判定: ブロック ---
+    // 関数型アプローチ: 衝突したブロックを探し、あれば状態を更新する
+    // mapを使って「状態更新後のブロック配列」を作るのが理想だが、
+    // ここではパフォーマンスと可読性のバランスでfindIndexを使用
+    const hitBrickIndex = nextBricks.findIndex(b => {
+        return b.status 
+              ? state.ball.x >= b.x &&
+                state.ball.x <= b.x + CONFIG.brickWidth &&
+                state.ball.y >= b.y &&
+                state.ball.y <= b.y + CONFIG.brickHeight
+              : false
+    })
+
+    if (hitBrickIndex !== -1) {
+        nextDy = -nextDy
+        candidateY = state.ball.y + nextDy
+        // 該当ブロックを無効化 (イミュータブルに更新)
+        nextBricks[hitBrickIndex] = { ...nextBricks[hitBrickIndex], status: false }
+        nextScore++
+
+        // 勝利判定
+        const activeBricksCount = nextBricks.filter(b => b.status).length
+        if (activeBricksCount === 0)
+            nextStatus = 'WON'
+    }
+
+    const nextBall = {
+        ...state.ball,
+        x : state.ball.x + nextDx,
+        y : state.ball.y + nextDy,
+        dx: nextDx,
+        dy: nextDy
+    }
+
+    return {
+        ...state,
+        ball  : nextBall,
+        paddle: nextPaddle,
+        bricks: nextBricks,
+        score : nextScore,
+        status: nextStatus,
+        lives : nextLives
+    }
+}
+
+// ==========================================
+// 5. Rendering (Draw関数 - 副作用はCanvas描画のみ)
+// ==========================================
+const draw = (ctx, state) => {
+    // 画面クリア
+    ctx.clearRect(0, 0, CONFIG.canvasWidth, CONFIG.canvasHeight)
+
+    // ブロック描画
+    state.bricks.forEach(brick => {
+        if (brick.status) {
+            ctx.beginPath()
+            ctx.rect(brick.x, brick.y, CONFIG.brickWidth, CONFIG.brickHeight)
+            ctx.fillStyle = CONFIG.colors.primary
+            ctx.fill()
+            ctx.closePath()
+        }
+    })
+
+    // パドル描画
+    ctx.beginPath()
+    ctx.rect(state.paddle.x, state.paddle.y, state.paddle.width, state.paddle.height)
+    ctx.fillStyle = CONFIG.colors.primary
+    ctx.fill()
+    ctx.closePath()
+
+    // ボール描画
+    ctx.beginPath()
+    ctx.arc(state.ball.x, state.ball.y, state.ball.radius, 0, Math.PI * 2)
+    ctx.fillStyle = CONFIG.colors.primary
+    ctx.fill()
+    ctx.closePath()
+
+    // スコア描画
+    ctx.font = "16px Arial"
+    ctx.fillStyle = CONFIG.colors.primary
+    ctx.fillText("Score: " + state.score, 8, 20)
+
+    // ライフ描画
+    ctx.fillText("Lives: " + state.lives, CONFIG.canvasWidth - 65, 20)
+}
+
+// ==========================================
+// 6. Main Entry Point & Side Effects
+// ==========================================
+const runGame = () => {
+    const canvas = document.getElementById("canvas")
+    const ctx = canvas.getContext("2d")
+
+    // 可変な入力状態(イベントリスナー用)
+    // ゲームループからは参照のみ行う
+    let inputState = {
+        rightPressed: false,
+        leftPressed: false,
+        mouseX: null
+    }
+
+    // イベントリスナーのセットアップ
+    document.addEventListener("keydown", (e) => {
+        if      (e.key === "Right" || e.key === "ArrowRight") inputState.rightPressed = true
+        else if (e.key === "Left"  || e.key === "ArrowLeft" ) inputState.leftPressed  = true
+    }, false)
+
+    document.addEventListener("keyup", (e) => {
+        if      (e.key === "Right" || e.key === "ArrowRight") inputState.rightPressed = false
+        else if (e.key === "Left"  || e.key === "ArrowLeft" ) inputState.leftPressed  = false
+    }, false)
+
+    document.addEventListener("mousemove", (e) => {
+        const relativeX = e.clientX - canvas.offsetLeft
+        inputState.mouseX = relativeX
+    }, false)
+
+    // ゲーム状態の保持(唯一のミュータブルな変数)
+    let currentState = createInitialState()
+
+    const loop = () => {
+        // 1. Update: 状態を更新して新しい状態を作る
+        const nextState = update(currentState, inputState)
+
+        // 2. Render: 描画
+        draw(ctx, nextState)
+
+        // 3. Check Game End (Side Effects)
+        // update関数内ではalertなどを呼ばず、ここで状態を見て判断する
+        if (nextState.status === 'WON') {
+            // 遅延させて描画を完了させてからアラート
+            requestAnimationFrame(() => {
+                alert("YOU WIN, CONGRATS! - Score: " + nextState.score)
+                document.location.reload()
+            })
+            return // ループ停止
+        } else if (nextState.status === 'GAME_OVER') {
+            requestAnimationFrame(() => {
+                alert("GAME OVER - Score: " + nextState.score)
+                document.location.reload()
+            })
+            return // ループ停止
+        }
+
+        // 状態を更新
+        currentState = nextState
+        // 次のフレームへ
+        requestAnimationFrame(loop)
+    }
+
+    loop()
+}
+
+window.onload = runGame
+</script>
+
+</body>
+</html>
